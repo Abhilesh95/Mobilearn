@@ -8,7 +8,7 @@ app.use(cors());
 app.use(bodyParser.json({ limit: "30mb" }));
 
 // === PUT YOUR HUGGING FACE KEY HERE (replace the string) ===
-const HF_KEY = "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";
+const HF_KEY = process.env.HF_KEY;
 
 // Helper that fetches and returns raw text & status (avoid JSON parse errors)
 async function fetchAndText(url, options = {}) {
