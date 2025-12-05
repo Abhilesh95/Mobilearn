@@ -1,72 +1,79 @@
+// ----------------------------
+// WORKING SERVER.JS (ESM) - ROUTER ENDPOINTS
+// ----------------------------
 import express from "express";
 import cors from "cors";
 import fetch from "node-fetch";
 import bodyParser from "body-parser";
+import https from "https";
+import dotenv from "dotenv";
+
+dotenv.config();
 
 const app = express();
 app.use(cors());
 app.use(bodyParser.json({ limit: "30mb" }));
 
-// === PUT YOUR HUGGING FACE KEY HERE (replace the string) ===
+// Hugging Face API config
+const HF_SUMMARIZE_URL = "https://router.huggingface.co/hf-inference/models/facebook/bart-large-cnn";
+const HF_TTS_URL = "https://router.huggingface.co/models/espnet/kan-bayashi_ljspeech_vits";
 const HF_KEY = process.env.HF_KEY;
 
-// Helper that fetches and returns raw text & status (avoid JSON parse errors)
+// Avoid SSL certificate issues
+const httpsAgent = new https.Agent({ rejectUnauthorized: false });
+
+// Utility: fetch text from Hugging Face
 async function fetchAndText(url, options = {}) {
   const resp = await fetch(url, options);
   const text = await resp.text();
   return { status: resp.status, headers: resp.headers.raw(), text };
 }
 
-// Summarization route: use HF Inference API `facebook/bart-large-cnn`
+// ============================
+// SUMMARIZE ROUTE
+// ============================
 app.post("/summarize", async (req, res) => {
   try {
     const { text } = req.body;
     if (!text) return res.status(400).json({ error: "text required" });
 
-    const { status, text: bodyText } = await fetchAndText(
-      "https://router.huggingface.co/models/facebook/bart-large-cnn",
-      {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${HF_KEY}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ inputs: text }),
-      }
-    );
+    const { status, text: bodyText } = await fetchAndText(HF_SUMMARIZE_URL, {
+      method: "POST",
+      agent: httpsAgent,
+      headers: {
+        Authorization: `Bearer ${HF_KEY}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        inputs: text,
+        parameters: { max_new_tokens: 150 }, // optional: limit summary length
+      }),
+    });
 
-    console.log("/summarize -> HF status:", status);
+    console.log("/summarize → HF status:", status);
+
     if (status >= 200 && status < 300) {
-      // HF returns JSON (usually)
-      try {
-        const data = JSON.parse(bodyText);
-        return res.status(200).json(data);
-      } catch (err) {
-        console.warn("summarize: HF 2xx but not JSON:", bodyText.slice(0, 500));
-        return res.status(502).send(bodyText);
-      }
-    } else {
-      console.warn("summarize: HF non-2xx:", status, bodyText.slice(0, 500));
-      return res.status(status).send(bodyText);
+      return res.status(200).json(JSON.parse(bodyText));
     }
+
+    return res.status(status).send(bodyText);
   } catch (err) {
-    console.error("summarize error", err);
-    res.status(500).json({ error: err.message });
+    console.error("Summarize error:", err);
+    return res.status(500).json({ error: err.message });
   }
 });
 
-// TTS route: call HF Inference API with a TTS model that returns audio/wav
+// ============================
+// TEXT TO SPEECH ROUTE
+// ============================
 app.post("/tts", async (req, res) => {
   try {
     const { text } = req.body;
     if (!text) return res.status(400).json({ error: "text required" });
 
-    // Use a known HF TTS model hosted on Inference API
-    const url =
-      "https://router.huggingface.co/models/espnet/kan-bayashi_ljspeech_vits";
-
-    const resp = await fetch(url, {
+    const response = await fetch(HF_TTS_URL, {
       method: "POST",
+      agent: httpsAgent,
       headers: {
         Authorization: `Bearer ${HF_KEY}`,
         "Content-Type": "application/json",
@@ -75,24 +82,25 @@ app.post("/tts", async (req, res) => {
       body: JSON.stringify({ inputs: text }),
     });
 
-    console.log("/tts -> HF status:", resp.status);
+    console.log("/tts → HF status:", response.status);
 
-    if (resp.ok) {
-      const buffer = await resp.buffer();
+    if (response.ok) {
+      const audio = Buffer.from(await response.arrayBuffer());
       res.set("Content-Type", "audio/wav");
-      return res.status(200).send(buffer);
+      return res.status(200).send(audio);
     }
 
-    const errText = await resp.text();
-    console.warn("tts: HF non-2xx:", resp.status, errText.slice(0, 500));
-    return res.status(resp.status).send(errText);
+    return res.status(response.status).send(await response.text());
   } catch (err) {
-    console.error("tts error", err);
-    res.status(500).json({ error: err.message });
+    console.error("TTS error:", err);
+    return res.status(500).json({ error: err.message });
   }
 });
 
+// ============================
+// START SERVER
+// ============================
 const PORT = 5000;
 app.listen(PORT, () => {
-  console.log(`Backend running on http://localhost:${PORT}`);
+  console.log(`🔥 Backend is RUNNING on http://localhost:${PORT}`);
 });

@@ -62,6 +62,7 @@ export default function MobiLearnConverter() {
       let text = "";
       if (file.type === "application/pdf" || /\.pdf$/i.test(file.name)) {
         text = await extractTextFromPDF(file);
+        // text = 'abc';
       } else if (
         file.type === "application/vnd.openxmlformats-officedocument.wordprocessingml.document" ||
         /\.docx$/i.test(file.name)
