@@ -172,128 +172,291 @@ export default function MobiLearnConverter() {
   // --------------------------
   // Video + audio recording
   // --------------------------
-  async function recordSlidesAsVideo() {
-    if (!slides || slides.length === 0) return alert("No slides to render.");
-    setLoading(true);
-    setVideoUrl(null);
-    recordedChunksRef.current = [];
+//   async function recordSlidesAsVideo() {
+//     if (!slides || slides.length === 0) return alert("No slides to render.");
+//     setLoading(true);
+//     setVideoUrl(null);
+//     recordedChunksRef.current = [];
 
-    const canvas = canvasRef.current;
-    const ctx = canvas.getContext("2d");
-    canvas.width = 1280;
-    canvas.height = 720;
+//     const canvas = canvasRef.current;
+//     const ctx = canvas.getContext("2d");
+//     canvas.width = 1280;
+//     canvas.height = 720;
 
-    // Prepare audio result from generateTTSAudio
-    const ttsResult = await generateTTSAudio(summary || slides.join(". "));
-    let audioStream = null;
-    let tempAudioEl = null;
-    let usingSynth = false;
+//     // Prepare audio result from generateTTSAudio
+//     const ttsResult = await generateTTSAudio(summary || slides.join(". "));
+//     let audioStream = null;
+//     let tempAudioEl = null;
+//     let usingSynth = false;
 
-    if (ttsResult && ttsResult.type === "blob") {
-      // got real audio blob from backend
-      const audioURL = URL.createObjectURL(ttsResult.blob);
-      tempAudioEl = new Audio(audioURL);
-      tempAudioEl.crossOrigin = "anonymous";
-      tempAudioEl.style.display = "none";
-      document.body.appendChild(tempAudioEl);
-      try {
-        await tempAudioEl.play();
-        tempAudioEl.pause();
-      } catch (e) {
-        console.warn("prime failed", e);
-      }
-      audioStream = tempAudioEl.captureStream ? tempAudioEl.captureStream() : null;
-      audioRef.current = tempAudioEl;
-    } else if (ttsResult && ttsResult.type === "synth") {
-      usingSynth = true;
-      console.warn("Using SpeechSynthesis fallback for narration (not embedded into video).");
-    } else {
-      console.warn("No TTS available; producing silent slideshow.");
-    }
+//     if (ttsResult && ttsResult.type === "blob") {
+//       // got real audio blob from backend
+//       const audioURL = URL.createObjectURL(ttsResult.blob);
+//       tempAudioEl = new Audio(audioURL);
+//       tempAudioEl.crossOrigin = "anonymous";
+//       tempAudioEl.style.display = "none";
+//       document.body.appendChild(tempAudioEl);
+//       try {
+//         await tempAudioEl.play();
+//         tempAudioEl.pause();
+//       } catch (e) {
+//         console.warn("prime failed", e);
+//       }
+//       audioStream = tempAudioEl.captureStream ? tempAudioEl.captureStream() : null;
+//       audioRef.current = tempAudioEl;
+//     } else if (ttsResult && ttsResult.type === "synth") {
+//       usingSynth = true;
+//       console.warn("Using SpeechSynthesis fallback for narration (not embedded into video).");
+//     } else {
+//       console.warn("No TTS available; producing silent slideshow.");
+//     }
 
-    // Canvas stream
-    const canvasStream = canvas.captureStream(30); // 30 fps
+//     // Canvas stream
+//     const canvasStream = canvas.captureStream(30); // 30 fps
 
-    // Combine tracks
-    const combinedStream = new MediaStream();
-    canvasStream.getVideoTracks().forEach((t) => combinedStream.addTrack(t));
-    if (audioStream) audioStream.getAudioTracks().forEach((t) => combinedStream.addTrack(t));
+//     // Combine tracks
+//     const combinedStream = new MediaStream();
+//     canvasStream.getVideoTracks().forEach((t) => combinedStream.addTrack(t));
+//     if (audioStream) audioStream.getAudioTracks().forEach((t) => combinedStream.addTrack(t));
 
-    let recorder;
-    try {
-      recorder = new MediaRecorder(combinedStream, { mimeType: "video/webm;codecs=vp9,opus" });
-    } catch (err) {
-      recorder = new MediaRecorder(combinedStream);
-    }
+//     let recorder;
+//     try {
+//       recorder = new MediaRecorder(combinedStream, { mimeType: "video/webm;codecs=vp9,opus" });
+//     } catch (err) {
+//       recorder = new MediaRecorder(combinedStream);
+//     }
 
-    recorder.ondataavailable = (e) => {
-      if (e.data && e.data.size > 0) recordedChunksRef.current.push(e.data);
-    };
-    recorder.onstop = () => {
-      const blob = new Blob(recordedChunksRef.current, { type: "video/webm" });
-      const url = URL.createObjectURL(blob);
-      setVideoUrl(url);
-      setLoading(false);
-      // cleanup temp audio element
-      if (tempAudioEl && tempAudioEl.parentNode) tempAudioEl.parentNode.removeChild(tempAudioEl);
-    };
+//     recorder.ondataavailable = (e) => {
+//       if (e.data && e.data.size > 0) recordedChunksRef.current.push(e.data);
+//     };
+//     recorder.onstop = () => {
+//       const blob = new Blob(recordedChunksRef.current, { type: "video/webm" });
+//       const url = URL.createObjectURL(blob);
+//       setVideoUrl(url);
+//       setLoading(false);
+//       // cleanup temp audio element
+//       if (tempAudioEl && tempAudioEl.parentNode) tempAudioEl.parentNode.removeChild(tempAudioEl);
+//     };
 
-    recorder.start();
+//     recorder.start();
 
-    // Playback + slide timing
-    if (audioRef.current || usingSynth) {
-      if (usingSynth) {
-        // SpeechSynthesis fallback: estimate duration ~0.13s/word
-        const textToSpeak = summary || slides.join(". ");
-        const words = (textToSpeak || "").split(/\s+/).length || 1;
-        const estimatedDuration = Math.max(2, Math.round(words * 0.13));
-        const perSlide = estimatedDuration / slides.length;
+//     // Playback + slide timing
+//     if (audioRef.current || usingSynth) {
+//       if (usingSynth) {
+//         // SpeechSynthesis fallback: estimate duration ~0.13s/word
+//         const textToSpeak = summary || slides.join(". ");
+//         const words = (textToSpeak || "").split(/\s+/).length || 1;
+//         const estimatedDuration = Math.max(2, Math.round(words * 0.13));
+//         const perSlide = estimatedDuration / slides.length;
 
-        const utter = new SpeechSynthesisUtterance(textToSpeak);
-        window.speechSynthesis.cancel();
-        window.speechSynthesis.speak(utter);
+//         const utter = new SpeechSynthesisUtterance(textToSpeak);
+//         window.speechSynthesis.cancel();
+//         window.speechSynthesis.speak(utter);
 
-        for (let i = 0; i < slides.length; i++) {
-          renderSlide(ctx, slides[i], i + 1, slides.length);
-          await wait(perSlide * 1000);
-        }
-        await wait(500);
-        window.speechSynthesis.cancel();
-        recorder.stop();
-      } else {
-        // use actual audio element from backend
-        const audio = audioRef.current;
-        try {
-          await audio.play();
-        } catch (e) {
-          console.warn("Play during recording failed:", e);
-        }
-        const maxWait = 5000;
-        const start = Date.now();
-        while (isNaN(audio.duration) && Date.now() - start < maxWait) await wait(100);
-        const duration = audio.duration && !isNaN(audio.duration) ? audio.duration : slides.length * 2;
-        const perSlide = duration / slides.length;
-        for (let i = 0; i < slides.length; i++) {
-          renderSlide(ctx, slides[i], i + 1, slides.length);
-          await wait(perSlide * 1000);
-        }
-        await wait(500);
-        try {
-          audio.pause();
-          audio.currentTime = 0;
-        } catch (e) {}
-        recorder.stop();
-      }
-    } else {
-      // silent fallback: 2s per slide
-      for (let i = 0; i < slides.length; i++) {
-        renderSlide(ctx, slides[i], i + 1, slides.length);
-        await wait(2000);
-      }
-      await wait(500);
-      recorder.stop();
-    }
+//         for (let i = 0; i < slides.length; i++) {
+//           renderSlide(ctx, slides[i], i + 1, slides.length);
+//           await wait(perSlide * 1000);
+//         }
+//         await wait(500);
+//         window.speechSynthesis.cancel();
+//         recorder.stop();
+//       } else {
+//         // use actual audio element from backend
+//         const audio = audioRef.current;
+//         try {
+//           await audio.play();
+//         } catch (e) {
+//           console.warn("Play during recording failed:", e);
+//         }
+//         const maxWait = 5000;
+//         const start = Date.now();
+//         while (isNaN(audio.duration) && Date.now() - start < maxWait) await wait(100);
+//         const duration = audio.duration && !isNaN(audio.duration) ? audio.duration : slides.length * 2;
+//         const perSlide = duration / slides.length;
+//         for (let i = 0; i < slides.length; i++) {
+//           renderSlide(ctx, slides[i], i + 1, slides.length);
+//           await wait(perSlide * 1000);
+//         }
+//         await wait(500);
+//         try {
+//           audio.pause();
+//           audio.currentTime = 0;
+//         } catch (e) {}
+//         recorder.stop();
+//       }
+//     } else {
+//       // silent fallback: 2s per slide
+//       for (let i = 0; i < slides.length; i++) {
+//         renderSlide(ctx, slides[i], i + 1, slides.length);
+//         await wait(2000);
+//       }
+//       await wait(500);
+//       recorder.stop();
+//     }
+//   }
+
+async function recordSlidesAsVideo() {
+  if (!slides || slides.length === 0) {
+    alert("No slides to render.");
+    return;
   }
+
+  const canvas = canvasRef.current;
+  const audioEl = audioRef.current;
+
+  if (!canvas) {
+    alert("Canvas not found.");
+    return;
+  }
+
+  setLoading(true);
+  setVideoUrl((old) => {
+    if (old) URL.revokeObjectURL(old);
+    return null;
+  });
+  recordedChunksRef.current = [];
+
+  const ctx = canvas.getContext("2d");
+  canvas.width = 1280;
+  canvas.height = 720;
+
+  // ---- 1) Get TTS audio from backend ----
+  const ttsResult = await generateTTSAudio(summary || slides.join(". "));
+  let audioStream = null;
+  let usingSynth = false;
+  let totalDurationSec = null;
+
+  if (ttsResult && ttsResult.type === "blob") {
+    // We have real audio; use <audio> from ref
+    const audioBlob = ttsResult.blob;
+    const audioUrl = URL.createObjectURL(audioBlob);
+
+    if (!audioEl) {
+      console.warn("audioRef is null, proceeding with silent video.");
+    } else {
+      audioEl.src = audioUrl;
+      audioEl.crossOrigin = "anonymous";
+
+      // Wait for metadata to know duration
+      await new Promise((resolve) => {
+        if (!isNaN(audioEl.duration) && audioEl.duration > 0) return resolve();
+        const onMeta = () => {
+          audioEl.removeEventListener("loadedmetadata", onMeta);
+          resolve();
+        };
+        audioEl.addEventListener("loadedmetadata", onMeta);
+      });
+
+      totalDurationSec =
+        !isNaN(audioEl.duration) && audioEl.duration > 0
+          ? audioEl.duration
+          : slides.length * 2;
+
+      // Must be able to capture audio stream from the element
+      if (audioEl.captureStream) {
+        audioStream = audioEl.captureStream();
+      } else if (audioEl.mozCaptureStream) {
+        audioStream = audioEl.mozCaptureStream();
+      } else {
+        console.warn("captureStream not supported on audio element; video will be silent.");
+      }
+    }
+  } else if (ttsResult && ttsResult.type === "synth") {
+    usingSynth = true;
+    console.warn("Using SpeechSynthesis fallback (audio NOT embedded in video).");
+    const textToSpeak = summary || slides.join(". ");
+    const wordCount = textToSpeak.split(/\s+/).filter(Boolean).length || 1;
+    totalDurationSec = Math.max(2, Math.round(wordCount * 0.13));
+    // Start speaking in parallel later
+  } else {
+    console.warn("No TTS available; producing silent video.");
+    totalDurationSec = slides.length * 2;
+  }
+
+  // ---- 2) Setup canvas capture + MediaRecorder ----
+  // Draw first slide before starting capture so first frame isn't blank
+  renderSlide(ctx, slides[0], 1, slides.length);
+
+  const canvasStream = canvas.captureStream(30); // 30fps
+  const combinedStream = new MediaStream();
+
+  // Video track
+  canvasStream.getVideoTracks().forEach((t) => combinedStream.addTrack(t));
+  // Audio track (if any)
+  if (audioStream) {
+    audioStream.getAudioTracks().forEach((t) => combinedStream.addTrack(t));
+  }
+
+  let recorder;
+  try {
+    recorder = new MediaRecorder(combinedStream, { mimeType: "video/webm" });
+  } catch (err) {
+    console.warn("MediaRecorder mimeType failed, falling back:", err);
+    recorder = new MediaRecorder(combinedStream);
+  }
+
+  recordedChunksRef.current = [];
+  recorder.ondataavailable = (e) => {
+    if (e.data && e.data.size > 0) {
+      recordedChunksRef.current.push(e.data);
+    }
+  };
+
+  recorder.onstop = () => {
+    const blob = new Blob(recordedChunksRef.current, { type: "video/webm" });
+    const url = URL.createObjectURL(blob);
+    setVideoUrl(url);
+    setLoading(false);
+  };
+
+  // ---- 3) Start recording + audio + slide animation ----
+  recorder.start();
+
+  // Start audio (if any) AFTER recorder starts
+  if (audioEl && ttsResult && ttsResult.type === "blob") {
+    try {
+      audioEl.currentTime = 0;
+      await audioEl.play();
+    } catch (e) {
+      console.warn("Could not auto-play audio:", e);
+    }
+  } else if (usingSynth) {
+    const textToSpeak = summary || slides.join(". ");
+    const utter = new SpeechSynthesisUtterance(textToSpeak);
+    window.speechSynthesis.cancel();
+    window.speechSynthesis.speak(utter);
+  }
+
+  // If for some reason totalDurationSec is still null, fallback
+  if (!totalDurationSec) {
+    totalDurationSec = slides.length * 2;
+  }
+
+  const perSlideMs = (totalDurationSec * 1000) / slides.length;
+
+  // Animate slides while recording
+  for (let i = 0; i < slides.length; i++) {
+    renderSlide(ctx, slides[i], i + 1, slides.length);
+    await wait(perSlideMs);
+  }
+
+  // Let last frame stay a bit
+  await wait(500);
+
+  // Stop everything
+  if (audioEl && ttsResult && ttsResult.type === "blob") {
+    try {
+      audioEl.pause();
+      audioEl.currentTime = 0;
+    } catch {}
+  }
+  if (usingSynth) {
+    window.speechSynthesis.cancel();
+  }
+
+  recorder.stop();
+}
+
 
   function renderSlide(ctx, text, index, total) {
     const w = ctx.canvas.width;
